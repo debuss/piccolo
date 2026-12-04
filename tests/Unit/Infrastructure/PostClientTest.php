@@ -10,7 +10,7 @@ use Psr\Http\Message\{RequestFactoryInterface, RequestInterface, ResponseFactory
 /**
  * A PostClient whose HTTP client answers with the given status and body, with the factories of the container.
  */
-function postClient(int $status, string $body): PostClient
+function postClient(int $status, string $body, ?Monolog\Handler\TestHandler $logs = null): PostClient
 {
     $container = client()->container();
     $response = $container->get(ResponseFactoryInterface::class)->createResponse($status)
@@ -25,6 +25,7 @@ function postClient(int $status, string $body): PostClient
         }
     });
     $postClient->setRequestFactory($container->get(RequestFactoryInterface::class));
+    $postClient->setLogger(new Monolog\Logger('test', $logs === null ? [] : [$logs]));
 
     return $postClient;
 }
@@ -56,4 +57,28 @@ test('throws a ClientException when the API fails or answers something else than
     'not an object' => [200, '"post"', 'Upstream response is not a valid post: A post must be an object', true],
     'a field missing' => [200, '{"id": 1, "userId": 2, "title": "Title"}', 'The body of a post must be a string', true],
     'a field of another type' => [200, '{"id": "one", "userId": 2, "title": "Title", "body": "Body"}', 'The id of a post must be an integer', true],
+]);
+
+test('logs each answer of the API, as a warning for an error other than a missing post', function (int $status, string $level) {
+    $logs = new Monolog\Handler\TestHandler();
+
+    try {
+        postClient($status, '{"id": 1, "userId": 2, "title": "Title", "body": "Body"}', $logs)->getById(1);
+    } catch (RuntimeException) {
+    }
+
+    $record = $logs->getRecords()[0];
+
+    expect($record->level->getName())->toBe($level)
+        ->and($record->message)->toBe('The posts API answered {status} in {duration} ms')
+        ->and($record->context)->toMatchArray([
+            'method' => 'GET',
+            'url' => 'https://jsonplaceholder.typicode.com/posts/1',
+            'status' => $status,
+        ])
+        ->and($record->context['duration'])->toBeInt();
+})->with([
+    'found' => [200, 'INFO'],
+    'not found' => [404, 'INFO'],
+    'an error' => [500, 'WARNING'],
 ]);

@@ -12,6 +12,7 @@ use Domain\Shared\Exception\NotFoundException;
 use Infrastructure\Shared\Exception\ClientException;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Log\{LoggerAwareInterface, LoggerAwareTrait, LogLevel};
 
 /**
  * PostClient
@@ -21,10 +22,10 @@ use Psr\Http\Message\RequestFactoryInterface;
  * is a stable fixture; a real client talking to a less predictable upstream should validate it before mapping to
  * a Domain model.
  */
-class PostClient implements PostClientInterface, RequestFactoryAwareInterface
+class PostClient implements PostClientInterface, RequestFactoryAwareInterface, LoggerAwareInterface
 {
 
-    use RequestFactoryAwareTrait;
+    use RequestFactoryAwareTrait, LoggerAwareTrait;
 
     private const string URL = 'https://jsonplaceholder.typicode.com/posts';
 
@@ -57,21 +58,29 @@ class PostClient implements PostClientInterface, RequestFactoryAwareInterface
     private function get(string $url, ?int $id = null): mixed
     {
         $request = $this->requestFactory()->createRequest('GET', $url);
+        $start = hrtime(true);
 
         try {
             $response = $this->client->sendRequest($request);
         } catch (ClientExceptionInterface $e) {
+            $this->logger?->warning('The posts API cannot be reached: {error}', ['url' => $url, 'error' => $e->getMessage()]);
+
             throw ClientException::create($e->getMessage(), previous: $e);
         }
 
-        if ($id !== null && $response->getStatusCode() === 404) {
+        $status = $response->getStatusCode();
+        $this->logger?->log(
+            $status >= 400 && $status !== 404 ? LogLevel::WARNING : LogLevel::INFO,
+            'The posts API answered {status} in {duration} ms',
+            ['method' => 'GET', 'url' => $url, 'status' => $status, 'duration' => intdiv(hrtime(true) - $start, 1_000_000)]
+        );
+
+        if ($id !== null && $status === 404) {
             throw NotFoundException::create('Post', $id);
         }
 
-        if ($response->getStatusCode() >= 400) {
-            throw ClientException::create(
-                sprintf('Upstream request failed with status %d', $response->getStatusCode())
-            );
+        if ($status >= 400) {
+            throw ClientException::create(sprintf('Upstream request failed with status %d', $status));
         }
 
         $response->getBody()->rewind();

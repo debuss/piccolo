@@ -58,3 +58,14 @@ test('is answered as a 404 Problem Details response for an unknown post', functi
             'detail' => 'Post "2" could not be found',
         ]);
 });
+
+test('logs the post found', function () {
+    $logs = new Monolog\Handler\TestHandler();
+    $handler = postHandler();
+    $handler->setLogger(new Monolog\Logger('test', [$logs]));
+
+    $handler->handle(client()->createRequest('GET', '/api/v1/posts/1')->withAttribute('id', '1'));
+
+    expect($logs->getRecords()[0]->message)->toBe('Found the post {id}')
+        ->and($logs->getRecords()[0]->context)->toBe(['id' => 1]);
+});
