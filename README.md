@@ -328,13 +328,16 @@ of the application over OTLP to any collector (OpenTelemetry Collector, Grafana,
 - **Your own spans**: inject `Piccolo\OpenTelemetry\Tracing`, then
   `$this->tracing->span('report.build', fn () => $this->build(), ['report.rows' => 3])`.
 
-In a worker, nothing is exported during a request: the telemetry is exported by batch after the responses, every
-`OTEL_EXPORT_EVERY_REQUESTS` requests (10), or at the latest `OTEL_EXPORT_AFTER_SECONDS` seconds (10) after the
-previous export, and when the worker stops.
+In a worker, nothing is exported during a request: the telemetry is exported after the responses, by batch of
+`OTEL_EXPORT_EVERY_REQUESTS` requests in production (10), or at the latest `OTEL_EXPORT_AFTER_SECONDS` seconds (10) after
+the previous export, and when the worker stops. A worker cannot run anything between two requests: an idle worker keeps
+its last telemetry until its next request or until it restarts. Outside production, each request is exported by
+default, so that the traces are seen complete right away.
 
-With Docker, Caddy traces the requests too (`CADDY_SERVER_EXTRA_DIRECTIVES=tracing`) and exports its spans with the
-same variables: the spans of PHP are children of the one of Caddy. See the `docker run` command in the `Dockerfile`; a
-collector on the host is `http://host.docker.internal:4318` from the container.
+With Docker, Caddy traces the requests too and exports its spans with the same variables: its span (`caddy GET`) covers
+the whole request seen by the HTTP server, and the span of PHP (`GET /api/v1/posts[/{id:\d+}]`) is its child. See the
+`docker run` command in the `Dockerfile` (`CADDY_SERVER_EXTRA_DIRECTIVES`); a collector on the host is
+`http://host.docker.internal:4318` from the container.
 
 ## Database (stored procedures)
 

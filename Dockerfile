@@ -4,10 +4,11 @@
 #  docker build -t piccolo .
 #  docker run -p 80:80 -p 443:443 -e SERVER_NAME=localhost piccolo
 #
-# With OpenTelemetry, Caddy (tracing directive) and the application export to the same collector, e.g. on the host:
+# With OpenTelemetry, Caddy (tracing directive, its span named "caddy GET", ...) and the application export to the same
+# collector, e.g. on the host:
 #
 #  docker run -p 80:80 -e SERVER_NAME=:80 --add-host=host.docker.internal:host-gateway \
-#      -e CADDY_SERVER_EXTRA_DIRECTIVES=tracing -e OTEL_SERVICE_NAME=piccolo \
+#      -e CADDY_SERVER_EXTRA_DIRECTIVES=$'tracing {\n\tspan "caddy {http.request.method}"\n}' -e OTEL_SERVICE_NAME=piccolo \
 #      -e OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318 -e OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 #      -e "OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20$INGEST_KEY" piccolo
 FROM dunglas/frankenphp:1-php8.4
