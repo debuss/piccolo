@@ -2,12 +2,16 @@
 
 namespace Infrastructure\Post;
 
+use InvalidArgumentException;
+use JsonException;
+use LogicException;
 use Psr\Http\Client\ClientExceptionInterface;
 use Awareness\{RequestFactoryAwareInterface, RequestFactoryAwareTrait};
 use Domain\Post\{Post, PostClientInterface};
 use Domain\Shared\Exception\NotFoundException;
 use Infrastructure\Shared\Exception\ClientException;
 use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
 
 /**
  * PostClient
@@ -30,12 +34,38 @@ class PostClient implements PostClientInterface, RequestFactoryAwareInterface
 
     public function getAll(): array
     {
-        $request = $this->requestFactory->createRequest('GET', self::URL);
+        $posts = $this->get(self::URL);
+
+        if (!is_array($posts) || !array_is_list($posts)) {
+            throw ClientException::create('Upstream response is not a list of posts');
+        }
+
+        return array_map($this->post(...), $posts);
+    }
+
+    public function getById(int $id): Post
+    {
+        return $this->post($this->get(self::URL . '/' . $id, $id));
+    }
+
+    /**
+     * The decoded JSON body of the response.
+     *
+     * @throws NotFoundException When the post of the given id does not exist.
+     * @throws ClientException When the request fails, or the response is an error or not JSON.
+     */
+    private function get(string $url, ?int $id = null): mixed
+    {
+        $request = $this->requestFactory()->createRequest('GET', $url);
 
         try {
             $response = $this->client->sendRequest($request);
         } catch (ClientExceptionInterface $e) {
             throw ClientException::create($e->getMessage(), previous: $e);
+        }
+
+        if ($id !== null && $response->getStatusCode() === 404) {
+            throw NotFoundException::create('Post', $id);
         }
 
         if ($response->getStatusCode() >= 400) {
@@ -46,29 +76,34 @@ class PostClient implements PostClientInterface, RequestFactoryAwareInterface
 
         $response->getBody()->rewind();
 
-        $body = json_decode($response->getBody()->getContents(), true);
-
-        return array_map(static fn(array $result) => Post::fromArray($result), $body);
+        try {
+            return json_decode($response->getBody()->getContents(), true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw ClientException::create('Upstream response is not valid JSON', previous: $e);
+        }
     }
 
-    public function getById(int $id): Post
+    /**
+     * @throws ClientException When the data is not a valid post.
+     */
+    private function post(mixed $data): Post
     {
-        $request = $this->requestFactory->createRequest('GET', self::URL . '/' . $id);
-
         try {
-            $response = $this->client->sendRequest($request);
-        } catch (ClientExceptionInterface $e) {
-            throw ClientException::create($e->getMessage(), previous: $e);
+            return is_array($data)
+                ? Post::fromArray($data)
+                : throw new InvalidArgumentException('A post must be an object');
+        } catch (InvalidArgumentException $e) {
+            throw ClientException::create(sprintf('Upstream response is not a valid post: %s', $e->getMessage()), $e);
         }
+    }
 
-        if ($response->getStatusCode() === 404) {
-            throw NotFoundException::create('Post', $id);
-        }
-
-        $response->getBody()->rewind();
-
-        $body = json_decode($response->getBody()->getContents(), true);
-
-        return Post::fromArray($body);
+    /**
+     * @throws LogicException When the client is not resolved from the container, which sets the factory.
+     */
+    private function requestFactory(): RequestFactoryInterface
+    {
+        return $this->requestFactory ?? throw new LogicException(
+            'The request factory of the PostClient is not set: resolve it from the container, or call setRequestFactory()'
+        );
     }
 }

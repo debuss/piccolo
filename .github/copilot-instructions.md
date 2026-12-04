@@ -505,6 +505,12 @@ Globally available (provided by the framework, from the root directory given to 
 Pest is the test framework (`pestphp/pest`). Tests live in `tests/`, unit tests mirror the `src/` structure in
 `tests/Unit`, and `tests/ArchitectureTest.php` enforces the layer boundaries.
 
+PHPStan analyses `src/`, `config/`, `public/` and `bin/` at level max (`composer analyse`, run by the CI): the code
+must pass it without baseline nor `@phpstan-ignore`. Check the type of external data (decoded JSON, request
+attributes, configuration values) instead of casting it, e.g. `is_string()`, `filter_var()`, or a `fromArray()` that
+validates its fields; the factories of the Awareness pattern are nullable: `$this->responseFactory ?? throw new
+LogicException(...)`.
+
 End-to-end tests go through the real kernel, container, pipeline and routes with the `Piccolo\Testing\TestClient` of
 the framework, given by `client()` (defined in `tests/Pest.php`, see `tests/Feature/HttpTest.php`):
 

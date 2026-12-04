@@ -2,6 +2,7 @@
 
 namespace Application\Handler\OpenApi;
 
+use LogicException;
 use Piccolo\Http\Handler;
 use Piccolo\Middleware\HttpCacheMiddleware;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
@@ -15,10 +16,12 @@ class OpenApiSpecHandler extends Handler
     #[Middleware(HttpCacheMiddleware::class)]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responseFactory->createResponse(200)
-            ->withBody(
-                $this->streamFactory->createStreamFromFile(storage_path('openapi.yaml'))
-            )
+        // The factories are set by the container (Awareness pattern) once the handler is resolved
+        $responseFactory = $this->responseFactory ?? throw new LogicException('The response factory is not set');
+        $streamFactory = $this->streamFactory ?? throw new LogicException('The stream factory is not set');
+
+        return $responseFactory->createResponse(200)
+            ->withBody($streamFactory->createStreamFromFile(storage_path('openapi.yaml')))
             ->withHeader('Content-Type', 'text/yaml');
     }
 }

@@ -57,11 +57,17 @@ return static function (Application $app, ContainerInterface $container): void
     // The middlewares of the #[Middleware] attributes (of the handler class, then of the method) are executed before
     // the handler, only for the routes they are defined on.
     foreach ($routeLoader->getRouteDefinitions() as $routeDefinition) {
+        // The handler is [class, method]: the class is resolved from the container, e.g. a RequestHandlerInterface
+        $handler = is_array($routeDefinition->handler) ? $routeDefinition->handler[0] ?? null : $routeDefinition->handler;
+        if (!is_string($handler) || $routeDefinition->path === '') {
+            throw new UnexpectedValueException(sprintf('Invalid route definition for "%s"', $routeDefinition->path));
+        }
+
         $app->route(
             $routeDefinition->path,
-            [...$routeDefinition->middlewares, $routeDefinition->handler[0]], // e.g.: RequestHandlerInterface
-            $routeDefinition->methods,
-            $routeDefinition->name
+            [...array_values($routeDefinition->middlewares), $handler],
+            array_values($routeDefinition->methods),
+            $routeDefinition->name !== '' ? $routeDefinition->name : null
         );
     }
 

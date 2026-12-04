@@ -48,3 +48,9 @@ test('adds the security headers to the responses, the error ones too', function 
         // Production only
         ->assertHeaderMissing('Strict-Transport-Security');
 })->with(['/', '/api/ping', '/missing']);
+
+test('answers 400 for the id of a post too large for an integer, without calling the API', function () {
+    client()->get('/api/v1/posts/99999999999999999999', ['Accept' => 'application/json'])
+        ->assertStatus(400)
+        ->assertJson(['detail' => 'The id of a post must be an integer']);
+});

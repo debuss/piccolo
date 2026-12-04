@@ -358,11 +358,15 @@ Application and the Domain.
 
 ## Testing
 
-Pest is included as a dev dependency:
+Pest and PHPStan are included as dev dependencies, both run by the CI:
 
 ```bash
-composer test
+composer test     # Pest
+composer analyse  # PHPStan, level max, on src/, config/, public/ and bin/
 ```
+
+PHPStan knows the services of the container (`$container->get(Foo::class)` is a `Foo`) thanks to the stub of the
+framework (`phpstan.neon`).
 
 - `tests/ArchitectureTest.php` enforces the [layer dependencies](#5-layer-dependencies).
 - `tests/Feature/HttpTest.php` sends requests through the real kernel, container, pipeline and routes, with the

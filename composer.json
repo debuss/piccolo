@@ -40,7 +40,8 @@
     "psr/http-client": "^1.0"
   },
   "require-dev": {
-    "pestphp/pest": "^5.1"
+    "pestphp/pest": "^5.1",
+    "phpstan/phpstan": "^2.1"
   },
   "suggest": {
     "debuss-a/piccolo-database": "For the database access through stored procedures only, a class per procedure"
@@ -55,6 +56,9 @@
     ],
     "test": [
       "./vendor/bin/pest"
+    ],
+    "analyse": [
+      "./vendor/bin/phpstan analyse --no-progress"
     ]
   },
   "config": {
