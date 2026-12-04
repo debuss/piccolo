@@ -62,7 +62,7 @@ Handlers extend the abstract `Piccolo\Http\Handler` of the framework (which impl
 `handle()` has to be written). It builds responses with the PSR-17 factories (injected through the Awareness pattern):
 use `$this->json($data, $status)`, `$this->html($content, $status)`, `$this->text($content, $status)`,
 `$this->xml($content, $status)`, `$this->redirect($uri, $status = 302)` (3xx only) and `$this->empty($status = 204)`, or
-`$this->responseFactory` / `$this->streamFactory` for other responses. `json()` lets `JsonException` bubble up when the
+`$this->responseFactory()` / `$this->streamFactory()` for other responses (never the nullable properties). `json()` lets `JsonException` bubble up when the
 data cannot be encoded.
 In unit tests, set the factories with `setResponseFactory()` / `setStreamFactory()`, as the container does.
 Never instantiate response classes of a PSR-7 implementation (e.g. `Nyholm\Psr7\Response`): the
@@ -508,8 +508,8 @@ Pest is the test framework (`pestphp/pest`). Tests live in `tests/`, unit tests 
 PHPStan analyses `src/`, `config/`, `public/` and `bin/` at level max (`composer analyse`, run by the CI): the code
 must pass it without baseline nor `@phpstan-ignore`. Check the type of external data (decoded JSON, request
 attributes, configuration values) instead of casting it, e.g. `is_string()`, `filter_var()`, or a `fromArray()` that
-validates its fields; the factories of the Awareness pattern are nullable: `$this->responseFactory ?? throw new
-LogicException(...)`.
+validates its fields. In a handler, use `$this->responseFactory()` and `$this->streamFactory()`; elsewhere, the
+factories of the Awareness pattern are nullable: `$this->requestFactory ?? throw new LogicException(...)`.
 
 End-to-end tests go through the real kernel, container, pipeline and routes with the `Piccolo\Testing\TestClient` of
 the framework, given by `client()` (defined in `tests/Pest.php`, see `tests/Feature/HttpTest.php`):
