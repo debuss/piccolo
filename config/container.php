@@ -6,6 +6,9 @@ use Http\Client\Curl\Client;
 use Infrastructure\Post\PostClient;
 use Piccolo\Container\ContainerBuilder;
 use Piccolo\Environment;
+use Piccolo\OpenTelemetry\Http\TracingHttpClient;
+use Piccolo\OpenTelemetry\ServiceProvider\OpenTelemetryServiceProvider;
+use Piccolo\OpenTelemetry\Telemetry;
 use Psr\Http\Client\ClientInterface;
 
 /*
@@ -32,8 +35,14 @@ use Psr\Http\Client\ClientInterface;
  */
 return static function (ContainerBuilder $builder, Config $config, Environment $environment): void
 {
+    // OpenTelemetry: traces, metrics and logs, exported to OTEL_EXPORTER_OTLP_ENDPOINT (disabled without it)
+    $builder->addProvider(new OpenTelemetryServiceProvider());
+
     // As an example here, the PostClientInterface is defined to be resolved to the PostClient class, the
-    // implementations from Infrastructure being only wired to the Domain interfaces here.
-    $builder->singleton(ClientInterface::class, Client::class);
+    // implementations from Infrastructure being only wired to the Domain interfaces here. Its HTTP calls are traced.
+    $builder->singleton(
+        ClientInterface::class,
+        static fn (Telemetry $telemetry): ClientInterface => new TracingHttpClient(new Client(), $telemetry)
+    );
     $builder->singleton(PostClientInterface::class, PostClient::class);
 };

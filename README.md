@@ -313,6 +313,29 @@ docker run -p 80:80 -p 443:443 -e SERVER_NAME=localhost piccolo
   the service scoped, or reset it after each request (implement `Piccolo\Container\Resettable`).
 - The `Dockerfile` runs `bin/console cache:warmup` (`APP_ENV=production`), so the routes are compiled at build time.
 
+## Observability (OpenTelemetry)
+
+[debuss-a/piccolo-opentelemetry](https://github.com/debuss/piccolo-opentelemetry) exports the traces, metrics and logs
+of the application over OTLP to any collector (OpenTelemetry Collector, Grafana, Jaeger, maple.dev, ...). It is
+**disabled without `OTEL_EXPORTER_OTLP_ENDPOINT`** (see `.env.example`), and needs no PHP extension.
+
+- **Traces**: a span per request (`TracingMiddleware`, first in `config/pipeline.php`), named after its route
+  (`RouteSpanMiddleware`, after the routing), a 5xx being an error with its exception; a span per HTTP call of the
+  `PostClient` (`TracingHttpClient` in `config/container.php`, which sends the `traceparent` header to the service
+  called), and per stored procedure with [debuss-a/piccolo-database](#database-stored-procedures).
+- **Logs**: sent to the collector, related to their trace; the JSON logs get `trace_id` and `span_id` too.
+- **Metrics**: `http.server.request.duration`, `http.client.request.duration`, `db.client.operation.duration`.
+- **Your own spans**: inject `Piccolo\OpenTelemetry\Tracing`, then
+  `$this->tracing->span('report.build', fn () => $this->build(), ['report.rows' => 3])`.
+
+In a worker, nothing is exported during a request: the telemetry is exported by batch after the responses, every
+`OTEL_EXPORT_EVERY_REQUESTS` requests (10), or at the latest `OTEL_EXPORT_AFTER_SECONDS` seconds (10) after the
+previous export, and when the worker stops.
+
+With Docker, Caddy traces the requests too (`CADDY_SERVER_EXTRA_DIRECTIVES=tracing`) and exports its spans with the
+same variables: the spans of PHP are children of the one of Caddy. See the `docker run` command in the `Dockerfile`; a
+collector on the host is `http://host.docker.internal:4318` from the container.
+
 ## Database (stored procedures)
 
 The skeleton has no database. [debuss-a/piccolo-database](https://github.com/debuss/piccolo-database) (suggested in

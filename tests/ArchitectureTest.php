@@ -14,7 +14,7 @@
 
 arch('domain does not depend on application, infrastructure, the framework nor the database')
     ->expect('Domain')
-    ->not->toUse(['Application', 'Infrastructure', 'Piccolo', 'StoredProcedures', 'PDO']);
+    ->not->toUse(['Application', 'Infrastructure', 'Piccolo', 'StoredProcedures', 'PDO', 'OpenTelemetry']);
 
 arch('application does not depend on infrastructure nor the database')
     ->expect('Application')

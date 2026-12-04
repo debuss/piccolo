@@ -531,6 +531,24 @@ tested in its own package, not here.
 
 ---
 
+## Observability — OpenTelemetry
+
+The application is traced by `debuss-a/piccolo-opentelemetry` (`OpenTelemetryServiceProvider` in
+`config/container.php`, `TracingMiddleware` and `RouteSpanMiddleware` in `config/pipeline.php`): the requests, the HTTP
+calls of the clients decorated by `TracingHttpClient`, the stored procedures and the logs are traced with no code.
+
+- Trace a meaningful piece of work of the application with `Piccolo\OpenTelemetry\Tracing` (injected):
+  `$this->tracing->span('posts.import', fn (SpanInterface $span) => ..., ['posts.count' => count($posts)])`. Name the
+  spans `domain.action`, never with variable values (ids go in the attributes).
+- Decorate every PSR-18 client with `TracingHttpClient` in `config/container.php`, so that its calls are traced and the
+  services called continue the trace.
+- Never put secrets nor personal data in span attributes, metric attributes or log context (tokens, passwords, emails,
+  query strings, request bodies).
+- Never start a span without ending it and detaching its scope: use `Tracing::span()`, which does it, even when the
+  callback throws (mandatory in worker mode).
+- The Domain never depends on OpenTelemetry (enforced by `tests/ArchitectureTest.php`): trace in the Application or the
+  Infrastructure.
+
 ## Do not do
 
 - Do not omit `declare(strict_types=1)` from any PHP source file in `src/`.

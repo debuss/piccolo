@@ -2,6 +2,7 @@
 
 use Piccolo\Application;
 use Piccolo\Middleware\{ApiAcceptHeaderMiddleware, RequestIdMiddleware, SecurityHeadersMiddleware};
+use Piccolo\OpenTelemetry\Http\{RouteSpanMiddleware, TracingMiddleware};
 use Laminas\Stratigility\Handler\NotFoundHandler;
 use Laminas\Stratigility\Middleware\{ErrorHandler, OriginalMessages};
 use Mezzio\Router\Middleware\{DispatchMiddleware,
@@ -22,8 +23,12 @@ use Psr\Container\ContainerInterface;
  */
 return static function (Application $app, ContainerInterface $container): void
 {
-    // Identify the request (X-Request-Id header) and add its identifier to every log record. It comes first, so that
-    // the errors are logged with the identifier and their responses have the header too.
+    // Trace the request with OpenTelemetry, continuing the trace of Caddy or of the client: first, so that its span
+    // covers the whole pipeline, errors included. Nothing is traced without OTEL_EXPORTER_OTLP_ENDPOINT.
+    $app->pipe(TracingMiddleware::class);
+
+    // Identify the request (X-Request-Id header) and add its identifier to every log record. It comes before the
+    // error handler, so that the errors are logged with the identifier and their responses have the header too.
     $app->pipe(RequestIdMiddleware::class);
 
     // Add the security headers (nosniff, Referrer-Policy, X-Frame-Options, and HSTS in production) to every response,
@@ -70,6 +75,9 @@ return static function (Application $app, ContainerInterface $container): void
     // Register the routing middleware in the middleware pipeline.
     // This middleware registers the Mezzio\Router\RouteResult request attribute.
     $app->pipe(RouteMiddleware::class);
+
+    // Give the route matched to the span and to the metrics of the request (http.route)
+    $app->pipe(RouteSpanMiddleware::class);
 
     // The following handle routing failures for common conditions:
     // - HEAD request but no routes answer that method

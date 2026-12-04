@@ -36,15 +36,23 @@ function pipedMiddlewares(ProjectConfiguration $corsConfiguration): array
     );
 }
 
-test('pipes the RequestIdMiddleware first, so that it wraps the error handler', function () {
-    expect(pipedMiddlewares(new ProjectConfiguration([]))[0])->toBe(RequestIdMiddleware::class);
+test('pipes the TracingMiddleware first, so that its span covers the whole pipeline', function () {
+    expect(pipedMiddlewares(new ProjectConfiguration([]))[0])->toBe(Piccolo\OpenTelemetry\Http\TracingMiddleware::class);
 });
 
-test('pipes the SecurityHeadersMiddleware right after, so that the error responses have the headers too', function () {
+test('pipes the RequestIdMiddleware and the SecurityHeadersMiddleware before the error handler', function () {
     $middlewares = pipedMiddlewares(new ProjectConfiguration([]));
 
-    expect($middlewares[1])->toBe(SecurityHeadersMiddleware::class)
-        ->and($middlewares[2])->toBe(Laminas\Stratigility\Middleware\ErrorHandler::class);
+    expect($middlewares[1])->toBe(RequestIdMiddleware::class)
+        ->and($middlewares[2])->toBe(SecurityHeadersMiddleware::class)
+        ->and($middlewares[3])->toBe(Laminas\Stratigility\Middleware\ErrorHandler::class);
+});
+
+test('pipes the RouteSpanMiddleware right after the routing, to name the span after the route', function () {
+    $middlewares = pipedMiddlewares(new ProjectConfiguration([]));
+
+    expect($middlewares[array_search(RouteMiddleware::class, $middlewares) + 1])
+        ->toBe(Piccolo\OpenTelemetry\Http\RouteSpanMiddleware::class);
 });
 
 test('does not pipe the CORS middleware when no origin is allowed', function () {
