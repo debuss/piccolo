@@ -9,16 +9,16 @@
  * not depend on the framework.
  *
  * The database is only accessed through its stored procedures (debuss-a/piccolo-database), from the Infrastructure:
- * never with PDO, and never from the Application nor the Domain.
+ * never with PDO, and never from the Application nor the Domain. The same goes for the HTTP APIs, declared with Postino.
  */
 
 arch('domain does not depend on application, infrastructure, the framework nor the database')
     ->expect('Domain')
-    ->not->toUse(['Application', 'Infrastructure', 'Piccolo', 'StoredProcedures', 'PDO', 'OpenTelemetry']);
+    ->not->toUse(['Application', 'Infrastructure', 'Piccolo', 'StoredProcedures', 'PDO', 'OpenTelemetry', 'Postino']);
 
-arch('application does not depend on infrastructure nor the database')
+arch('application does not depend on infrastructure, the database nor the HTTP APIs')
     ->expect('Application')
-    ->not->toUse(['Infrastructure', 'Piccolo\Database', 'StoredProcedures', 'PDO']);
+    ->not->toUse(['Infrastructure', 'Piccolo\Database', 'StoredProcedures', 'PDO', 'Postino']);
 
 arch('the database is only accessed through its stored procedures, never with PDO')
     ->expect('Infrastructure')

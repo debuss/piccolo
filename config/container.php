@@ -3,13 +3,16 @@
 use Borsch\Config\Config;
 use Domain\Post\PostClientInterface;
 use Http\Client\Curl\Client;
-use Infrastructure\Post\PostClient;
+use Infrastructure\Post\{PostApiInterface, PostClient};
 use Piccolo\Container\ContainerBuilder;
 use Piccolo\Environment;
 use Piccolo\OpenTelemetry\Http\TracingHttpClient;
 use Piccolo\OpenTelemetry\ServiceProvider\OpenTelemetryServiceProvider;
 use Piccolo\OpenTelemetry\Telemetry;
+use Postino\ClientFactory;
+use Postino\Loader\{EvalLoader, FileCacheLoader};
 use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\{RequestFactoryInterface, StreamFactoryInterface};
 
 /*
  * ------------------------------------------
@@ -38,11 +41,31 @@ return static function (ContainerBuilder $builder, Config $config, Environment $
     // OpenTelemetry: traces, metrics and logs, exported to OTEL_EXPORTER_OTLP_ENDPOINT (disabled without it)
     $builder->addProvider(new OpenTelemetryServiceProvider());
 
-    // As an example here, the PostClientInterface is defined to be resolved to the PostClient class, the
-    // implementations from Infrastructure being only wired to the Domain interfaces here. Its HTTP calls are traced.
+    // The PSR-18 client of the application, whose HTTP calls are traced.
     $builder->singleton(
         ClientInterface::class,
         static fn (Telemetry $telemetry): ClientInterface => new TracingHttpClient(new Client(), $telemetry)
     );
+
+    // Postino generates the implementations of the HTTP API interfaces (see Infrastructure\Post\PostApiInterface). In
+    // production, the generated classes are written in the cache, so that OPcache keeps them.
+    $builder->singleton(
+        ClientFactory::class,
+        static fn (ClientInterface $client, RequestFactoryInterface $requests, StreamFactoryInterface $streams): ClientFactory
+            => new ClientFactory(
+                $client,
+                $requests,
+                $streams,
+                loader: $environment->isProduction() ? new FileCacheLoader(cache_path('postino')) : new EvalLoader()
+            )
+    );
+    $builder->singleton(
+        PostApiInterface::class,
+        static fn (ClientFactory $factory): PostApiInterface
+            => $factory->create(PostApiInterface::class, 'https://jsonplaceholder.typicode.com')
+    );
+
+    // As an example here, the PostClientInterface is defined to be resolved to the PostClient class, the
+    // implementations from Infrastructure being only wired to the Domain interfaces here.
     $builder->singleton(PostClientInterface::class, PostClient::class);
 };

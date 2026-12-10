@@ -273,7 +273,7 @@ concern, done by the handler that knows what the exception means — see [Error 
 - `Domain\Shared\Exception\NotFoundException` — thrown when a requested resource does not exist. Reusable across
   domains; exposes `static create(string $resource, int|string $id): self`.
 - `Infrastructure\Shared\Exception\ClientException` — thrown by Infrastructure HTTP clients when an upstream call
-  fails (network error, non-2xx response, ...). Exposes `static create(string $message, ?Throwable $previous = null): self`.
+  fails (network error, non-2xx response, unexpected body, ...). Exposes `static create(string $message, ?Throwable $previous = null): self`.
 
 **When to add a domain-specific exception:**  
 If the exception semantics are specific to one domain, create it in `Domain\{Context}\Exception`.  
@@ -287,54 +287,74 @@ response — do not add HTTP concerns back onto the exception class itself.
 
 ## Infrastructure clients
 
-Infrastructure classes implement their corresponding Domain interface.  
-They use `RequestFactoryAwareTrait` for building PSR-7 requests — never inject `RequestFactoryInterface` in the constructor.
+HTTP APIs are declared with **Postino** (`debuss-a/postino`), never with hand-written PSR-7 requests: an interface in
+the Infrastructure, with attributes, whose implementation Postino generates on top of the PSR-18 client of the
+container (so the calls are traced). It speaks the language of the API (decoded JSON).
 
 ```php
 <?php declare(strict_types=1);
 
 namespace Infrastructure\Post;
 
-use Awareness\{RequestFactoryAwareInterface, RequestFactoryAwareTrait};
+use Postino\Attribute\{Get, Headers, Path, Returns};
+
+#[Headers(['Accept' => 'application/json'])]
+interface PostApiInterface
+{
+    /** @return list<mixed> */
+    #[Get('/posts')]
+    #[Returns('list')]
+    public function all(): array;
+
+    /** @return array<mixed> */
+    #[Get('/posts/{id}')]
+    public function find(#[Path] int $id): array;
+}
+```
+
+An adapter implements the Domain interface: it maps the JSON to Domain models and the Postino exceptions to Domain or
+Infrastructure exceptions (`Postino\Exception\HttpException` for a 4xx/5xx, `DecodingFailed` for an unexpected body,
+`Psr\Http\Client\ClientExceptionInterface` when the API cannot be reached).
+
+```php
+<?php declare(strict_types=1);
+
+namespace Infrastructure\Post;
+
 use Domain\Post\{Post, PostClientInterface};
 use Domain\Shared\Exception\NotFoundException;
 use Infrastructure\Shared\Exception\ClientException;
-use Psr\Http\Client\{ClientExceptionInterface, ClientInterface};
+use Postino\Exception\HttpException;
 
-class PostClient implements PostClientInterface, RequestFactoryAwareInterface
+class PostClient implements PostClientInterface
 {
-    use RequestFactoryAwareTrait;
-
-    private const string URL = 'https://jsonplaceholder.typicode.com/posts';
-
     public function __construct(
-        private readonly ClientInterface $client,
+        private readonly PostApiInterface $api,
     ) {}
 
     public function getById(int $id): Post
     {
-        $request = $this->requestFactory->createRequest('GET', self::URL . '/' . $id);
-
         try {
-            $response = $this->client->sendRequest($request);
-        } catch (ClientExceptionInterface $e) {
-            throw ClientException::create($e->getMessage(), previous: $e);
+            return Post::fromArray($this->api->find($id));
+        } catch (HttpException $e) {
+            throw $e->getResponse()->getStatusCode() === 404
+                ? NotFoundException::create('Post', $id)
+                : ClientException::create($e->getMessage(), $e);
         }
-
-        if ($response->getStatusCode() === 404) {
-            throw NotFoundException::create('Post', $id);
-        }
-
-        $response->getBody()->rewind();
-
-        return Post::fromArray(json_decode($response->getBody()->getContents(), true));
     }
 }
 ```
 
-Bind the interface to the implementation in `config/container.php`:
+Postino and the API interfaces are only used from the Infrastructure (enforced by `tests/ArchitectureTest.php`).
+
+Create the API with its base URL, and bind the Domain interface to the adapter in `config/container.php`:
 
 ```php
+$builder->singleton(
+    PostApiInterface::class,
+    static fn (ClientFactory $factory): PostApiInterface
+        => $factory->create(PostApiInterface::class, 'https://jsonplaceholder.typicode.com')
+);
 $builder->singleton(PostClientInterface::class, PostClient::class);
 ```
 

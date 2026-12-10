@@ -38,8 +38,9 @@ The skeleton only contains your application: handlers, domain, infrastructure, a
   - `mezzio/mezzio-problem-details` (RFC 7807)
 - **Logging**
   - `monolog/monolog`
-- **HTTP client example**
-  - `php-http/curl-client`
+- **HTTP clients**
+  - `debuss-a/postino` (declarative HTTP clients: an interface with attributes, its implementation generated)
+  - `php-http/curl-client` (PSR-18 client)
 
 ## Getting Started
 
@@ -181,7 +182,8 @@ $builder->singleton(SecurityHeadersMiddleware::class, static fn (Environment $en
 
 Dependencies always point to the Domain: `Application` and `Infrastructure` may use `Domain`, but the Domain uses
 neither of them, and `Application` does not use `Infrastructure`. Infrastructure implementations are only wired to
-Domain interfaces in `config/container.php`. The Domain does not use the framework either.
+Domain interfaces in `config/container.php`. The Domain does not use the framework either, and the database and the
+HTTP APIs (Postino) are only used from the Infrastructure.
 
 These rules are enforced by architecture tests (`tests/ArchitectureTest.php`).
 
@@ -321,8 +323,8 @@ of the application over OTLP to any collector (OpenTelemetry Collector, Grafana,
 
 - **Traces**: a span per request (`TracingMiddleware`, first in `config/pipeline.php`), named after its route
   (`RouteSpanMiddleware`, after the routing), a 5xx being an error with its exception; a span per HTTP call of the
-  `PostClient` (`TracingHttpClient` in `config/container.php`, which sends the `traceparent` header to the service
-  called), and per stored procedure with [debuss-a/piccolo-database](#database-stored-procedures).
+  `PostClient`, made by [Postino](#http-clients-postino) (`TracingHttpClient` in `config/container.php`, which sends
+  the `traceparent` header to the service called), and per stored procedure with [debuss-a/piccolo-database](#database-stored-procedures).
 - **Logs**: sent to the collector, related to their trace; the JSON logs get `trace_id` and `span_id` too.
 - **Metrics**: `http.server.request.duration`, `http.client.request.duration`, `db.client.operation.duration`.
 - **Your own spans**: inject `Piccolo\OpenTelemetry\Tracing`, then
@@ -338,6 +340,47 @@ With Docker, Caddy traces the requests too and exports its spans with the same v
 the whole request seen by the HTTP server, and the span of PHP (`GET /api/v1/posts[/{id:\d+}]`) is its child. See the
 `docker run` command in the `Dockerfile` (`CADDY_SERVER_EXTRA_DIRECTIVES`); a collector on the host is
 `http://host.docker.internal:4318` from the container.
+
+## HTTP clients (Postino)
+
+The HTTP APIs called by the application are declared as interfaces with the attributes of
+[debuss-a/postino](https://github.com/debuss/postino) (like Feign or Retrofit): Postino generates their implementation,
+on top of the PSR-18 client of the container, so its calls are traced.
+
+```php
+#[Headers(['Accept' => 'application/json'])]
+interface PostApiInterface
+{
+    /** @return list<mixed> */
+    #[Get('/posts')]
+    #[Returns('list')]
+    public function all(): array;
+
+    /** @return array<mixed> */
+    #[Get('/posts/{id}')]
+    public function find(#[Path] int $id): array;
+}
+```
+
+`config/container.php` registers the `Postino\ClientFactory` and creates each API with its base URL:
+
+```php
+$builder->singleton(
+    PostApiInterface::class,
+    static fn (ClientFactory $factory): PostApiInterface
+        => $factory->create(PostApiInterface::class, 'https://jsonplaceholder.typicode.com')
+);
+```
+
+- **The API interface is in the Infrastructure** and speaks the language of the API (decoded JSON, or DTOs with the
+  Valinor decoder of Postino). An adapter, `Infrastructure\Post\PostClient`, implements the Domain interface: it maps
+  the JSON to Domain models and the errors to exceptions (a 404 to `NotFoundException`, the others to
+  `Infrastructure\Shared\Exception\ClientException`). The architecture tests forbid Postino in the Application and the
+  Domain.
+- **In production**, the generated classes are written to `storage/cache/postino/` so that OPcache keeps them
+  (`cache:clear` removes them); elsewhere they are evaluated in memory.
+- **In tests**, give the `ClientFactory` a fake PSR-18 client (see `tests/Unit/Infrastructure/PostClientTest.php`), or
+  replace the Domain interface (see `tests/Feature/PostHandlerTest.php`).
 
 ## Database (stored procedures)
 
