@@ -2,8 +2,8 @@
 
 namespace Application\Handler\OpenApi;
 
-use Application\Handler\Handler;
-use Application\Middleware\HttpCacheMiddleware;
+use Piccolo\Http\Handler;
+use Piccolo\Middleware\HttpCacheMiddleware;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Routing\Attribute\{AsController, Get, Middleware};
 
@@ -15,10 +15,8 @@ class OpenApiSpecHandler extends Handler
     #[Middleware(HttpCacheMiddleware::class)]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responseFactory->createResponse(200)
-            ->withBody(
-                $this->streamFactory->createStreamFromFile(storage_path('openapi.yaml'))
-            )
+        return $this->responseFactory()->createResponse(200)
+            ->withBody($this->streamFactory()->createStreamFromFile(storage_path('openapi.yaml')))
             ->withHeader('Content-Type', 'text/yaml');
     }
 }

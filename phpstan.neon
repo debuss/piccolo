@@ -1,0 +1,10 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - config
+        - public
+        - bin
+    stubFiles:
+        # PSR-11 typed as the container of Piccolo: get(Foo::class) is a Foo
+        - vendor/debuss-a/piccolo-framework/stubs/ContainerInterface.stub

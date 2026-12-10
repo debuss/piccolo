@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-use Application\{Application, Environment};
+use Piccolo\{Application, Environment};
 use Application\Handler\HealthCheck\PingHandler;
 use Psr\Container\ContainerInterface;
 use Routing\{AttributeRouteLoader, CachedRouteLoader};
@@ -55,15 +55,8 @@ return static function (Application $app, ContainerInterface $container): void
     }
 
     // The middlewares of the #[Middleware] attributes (of the handler class, then of the method) are executed before
-    // the handler, only for the routes they are defined on.
-    foreach ($routeLoader->getRouteDefinitions() as $routeDefinition) {
-        $app->route(
-            $routeDefinition->path,
-            [...$routeDefinition->middlewares, $routeDefinition->handler[0]], // e.g.: RequestHandlerInterface
-            $routeDefinition->methods,
-            $routeDefinition->name
-        );
-    }
+    // the handler, only for the routes they are defined on. The handler is resolved from the container.
+    $app->loadRoutes($routeLoader);
 
     // You still can add route manually here
     $app->get('/api/ping', PingHandler::class, 'api.ping');

@@ -3,3 +3,4 @@
 /storage/cache/**/*
 /storage/logs/*.log
 /vendor/
+composer.lock
