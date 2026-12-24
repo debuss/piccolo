@@ -1,5 +1,9 @@
 <?php declare(strict_types=1);
 
+use Domain\Post\{Post, PostClientInterface};
+use Infrastructure\Shared\Exception\ClientException;
+use Piccolo\Container\ContainerBuilder;
+
 /*
  * End-to-end tests: the requests go through the real container, middleware pipeline and routes of the application.
  */
@@ -53,4 +57,24 @@ test('answers 400 for the id of a post too large for an integer, without calling
     client()->get('/api/v1/posts/99999999999999999999', ['Accept' => 'application/json'])
         ->assertStatus(400)
         ->assertJson(['detail' => 'The id of a post must be an integer']);
+});
+
+test('answers a post, and 502 without the cause when the posts API fails', function () {
+    $client = client(fn (ContainerBuilder $builder) => $builder->instance(PostClientInterface::class, new class implements PostClientInterface {
+        public function getAll(): array
+        {
+            throw ClientException::create('Could not resolve host: internal.example');
+        }
+
+        public function getById(int $id): Post
+        {
+            return new Post($id, 1, 'Title', 'Body');
+        }
+    }));
+
+    $client->get('/api/v1/posts/1')->assertOk()->assertJson(['id' => 1, 'title' => 'Title']);
+    $client->get('/api/v1/posts')
+        ->assertStatus(502)
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJson(['title' => 'Bad Gateway', 'detail' => 'The posts cannot be obtained for now']);
 });

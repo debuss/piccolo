@@ -393,7 +393,7 @@ $builder->singleton(
 - **In production**, the generated classes are written to `storage/cache/postino/` so that OPcache keeps them
   (`cache:warmup` generates them, `cache:clear` removes them); elsewhere they are evaluated in memory.
 - **In tests**, give the `ClientFactory` a fake PSR-18 client (see `tests/Unit/Infrastructure/PostClientTest.php`), or
-  replace the Domain interface (see `tests/Feature/PostHandlerTest.php`).
+  replace the Domain interface: `client()` takes a closure replacing services (see `tests/Feature/HttpTest.php`).
 
 ## Database (stored procedures)
 
