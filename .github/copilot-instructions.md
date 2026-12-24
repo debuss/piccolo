@@ -356,7 +356,7 @@ Create the API with its base URL, and bind the Domain interface to the adapter i
 $builder->singleton(
     PostApiInterface::class,
     static fn (ClientFactory $factory): PostApiInterface
-        => $factory->create(PostApiInterface::class, 'https://jsonplaceholder.typicode.com')
+        => $factory->create(PostApiInterface::class, $url)   // from the configuration (POSTS_API_URL), never hard-coded
 );
 $builder->singleton(PostClientInterface::class, PostClient::class);
 ```

@@ -77,8 +77,16 @@ return static function (ContainerBuilder $builder, Config $config, Environment $
     );
     $builder->singleton(
         PostApiInterface::class,
-        static fn (ClientFactory $factory): PostApiInterface
-            => $factory->create(PostApiInterface::class, 'https://jsonplaceholder.typicode.com')
+        static function (ClientFactory $factory) use ($config): PostApiInterface {
+            $url = filter_var(
+                $config->getOrDefault('POSTS_API_URL') ?? 'https://jsonplaceholder.typicode.com',
+                FILTER_VALIDATE_URL
+            );
+
+            return is_string($url)
+                ? $factory->create(PostApiInterface::class, $url)
+                : throw new InvalidArgumentException('POSTS_API_URL must be a URL');
+        }
     );
 
     // As an example here, the PostClientInterface is defined to be resolved to the PostClient class, the
