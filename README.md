@@ -319,6 +319,9 @@ docker run -p 80:80 -p 443:443 -e SERVER_NAME=localhost piccolo
   worker is restarted after `MAX_REQUESTS` requests (500 in the `Dockerfile`).
 - **Never keep a request state in a singleton** (the current user, ...): it would be seen by the next requests. Make
   the service scoped, or reset it after each request (implement `Piccolo\Container\Resettable`).
+- The image runs as `www-data`, not root: only `storage/logs` and the data of Caddy (`/data/caddy`, `/config/caddy`) are
+  writable. A volume created by a previous image running as root must be given to `www-data`.
+- It has the production settings of PHP (`php.ini-production`), and OPcache does not check the files for changes.
 - The `Dockerfile` runs `bin/console cache:warmup` (`APP_ENV=production`), so the routes are compiled and
   the HTTP clients generated at build time.
 

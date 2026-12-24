@@ -16,6 +16,11 @@ FROM dunglas/frankenphp:1-php8.4
 # zip for Composer, OPcache for production
 RUN install-php-extensions zip opcache
 
+# The production settings of PHP, without its version in the headers. The code does not change in the image: OPcache does
+# not check the files (set opcache.validate_timestamps to 1 to mount the code from the host).
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && printf 'expose_php=0\nopcache.validate_timestamps=0\n' > "$PHP_INI_DIR/conf.d/zz-piccolo.ini"
+
 # The worker script, and the number of requests after which a worker is restarted (unlimited when empty or 0)
 ENV FRANKENPHP_CONFIG="worker ./public/index.php"
 ENV MAX_REQUESTS=500
@@ -30,4 +35,9 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 
 COPY . .
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
-    && bin/console cache:warmup
+    && bin/console cache:warmup \
+    && chown -R www-data:www-data storage/logs /data/caddy /config/caddy
+
+# Not root: the application can only write its logs (storage/logs) and Caddy its data (certificates, ...). FrankenPHP has
+# the capability to listen on the ports 80 and 443.
+USER www-data
