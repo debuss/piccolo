@@ -44,3 +44,28 @@ jobs:
 
       - name: Check the container
         run: bin/console container:check
+
+  docker:
+    runs-on: ubuntu-latest
+
+    name: Docker image
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -t piccolo .
+
+      - name: Start the image
+        run: docker run -d --name piccolo -p 8080:80 -e SERVER_NAME=:80 piccolo
+
+      - name: Check that it answers, not as root
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/api/ping
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/
+          test "$(docker exec piccolo id -un)" = www-data
+
+      - name: Show the logs
+        if: failure()
+        run: docker logs piccolo
