@@ -44,8 +44,10 @@ expect()->extend('toBeOne', function () {
 /**
  * A client sending requests to the application as its HTTP server would: the real kernel, container, pipeline and
  * routes, each request in its own scope.
+ *
+ * @param (Closure(Piccolo\Container\ContainerBuilder): mixed)|null $services Replaces services, e.g. by fake ones.
  */
-function client(): Piccolo\Testing\TestClient
+function client(?Closure $services = null): Piccolo\Testing\TestClient
 {
-    return new Piccolo\Testing\TestClient(dirname(__DIR__));
+    return new Piccolo\Testing\TestClient(dirname(__DIR__), $services);
 }

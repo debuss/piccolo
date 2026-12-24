@@ -546,6 +546,13 @@ client()->form('POST', '/contact', ['email' => 'a@example.com'])->assertStatus(3
 expect(client()->get('/api/ping')->json())->toHaveKey('ack');
 ```
 
+Never call a real API in the tests: replace the service by a fake one, given to `client()`:
+
+```php
+client(fn (ContainerBuilder $builder) => $builder->instance(PostClientInterface::class, $fake))
+    ->get('/api/v1/posts/1')->assertStatus(502);
+```
+
 Never instantiate a request of a PSR-7 implementation in the tests: use `client()->createRequest(...)` (then
 `client()->handle($request)`) for a request to complete with cookies or attributes. The classes of the framework are
 tested in its own package, not here.
