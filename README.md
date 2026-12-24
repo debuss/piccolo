@@ -158,18 +158,20 @@ Middlewares that apply to a whole path, like `/api`, are piped in `config/pipeli
 
 `config/pipeline.php` keeps a Mezzio-style flow:
 
-1. `RequestIdMiddleware` (identifies the request, see [Error Handling and Logging](#error-handling-and-logging))
-2. `SecurityHeadersMiddleware` (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and HSTS in production)
-3. `ErrorHandler`
-4. `OriginalMessages` (keeps the original URI for middleware piped on a path)
-5. `CorsMiddleware`, only when CORS is enabled (see [CORS](#cors))
-6. `/api` scoped middlewares (`ApiAcceptHeaderMiddleware`, `ProblemDetailsMiddleware`, `BodyParamsMiddleware`)
-7. `RouteMiddleware`
-8. `ImplicitHeadMiddleware`
-9. `ImplicitOptionsMiddleware`
-10. `MethodNotAllowedMiddleware`
-11. `DispatchMiddleware`
-12. `NotFoundHandler`
+1. `TracingMiddleware` (the span of the request, see [Observability](#observability-opentelemetry))
+2. `RequestIdMiddleware` (identifies the request, see [Error Handling and Logging](#error-handling-and-logging))
+3. `SecurityHeadersMiddleware` (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and HSTS in production)
+4. `ErrorHandler`
+5. `OriginalMessages` (keeps the original URI for middleware piped on a path)
+6. `CorsMiddleware`, only when CORS is enabled (see [CORS](#cors))
+7. `/api` scoped middlewares (`ApiAcceptHeaderMiddleware`, `ProblemDetailsMiddleware`, `BodyParamsMiddleware`)
+8. `RouteMiddleware`
+9. `RouteSpanMiddleware` (names the span after the route)
+10. `ImplicitHeadMiddleware`
+11. `ImplicitOptionsMiddleware`
+12. `MethodNotAllowedMiddleware`
+13. `DispatchMiddleware`
+14. `NotFoundHandler`
 
 The security headers set by a handler are kept. To replace or remove some of them for the whole application, register
 the middleware again in `config/container.php`:
@@ -224,6 +226,7 @@ Available variables (see `.env.example`):
 - `LOG_LEVEL` — minimum level to log: `debug` by default, `info` in production
 - `TIMEZONE` — applied to the whole application (default `UTC`)
 - `MAX_REQUESTS` — in FrankenPHP worker mode, number of requests after which a worker is restarted (unlimited by default)
+- `POSTS_API_URL` — base URL of the posts API, the demo API of the skeleton
 - `HTTP_CLIENT_CONNECT_TIMEOUT`, `HTTP_CLIENT_TIMEOUT` — timeouts of the calls to the HTTP APIs, in seconds: to connect (3 by
   default), and for the whole call (10 by default)
 - `CORS_ALLOWED_ORIGINS`, `CORS_ALLOWED_HEADERS`, `CORS_EXPOSED_HEADERS`, `CORS_ALLOW_CREDENTIALS`, `CORS_MAX_AGE` —
@@ -321,6 +324,8 @@ docker run -p 80:80 -p 443:443 -e SERVER_NAME=localhost piccolo
   the service scoped, or reset it after each request (implement `Piccolo\Container\Resettable`).
 - The image runs as `www-data`, not root: only `storage/logs` and the data of Caddy (`/data/caddy`, `/config/caddy`) are
   writable. A volume created by a previous image running as root must be given to `www-data`.
+- Composer is only in the build stage of the `Dockerfile`, not in the image. The CI builds the image and checks that it
+  answers.
 - It has the production settings of PHP (`php.ini-production`), and OPcache does not check the files for changes.
 - The `Dockerfile` runs `bin/console cache:warmup` (`APP_ENV=production`), so the routes are compiled and
   the HTTP clients generated at build time.
@@ -378,7 +383,7 @@ interface PostApiInterface
 $builder->singleton(
     PostApiInterface::class,
     static fn (ClientFactory $factory): PostApiInterface
-        => $factory->create(PostApiInterface::class, 'https://jsonplaceholder.typicode.com')
+        => $factory->create(PostApiInterface::class, $url)   // from POSTS_API_URL
 );
 ```
 

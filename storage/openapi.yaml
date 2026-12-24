@@ -47,6 +47,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/ProblemBadRequestResponse'
         '404':
           $ref: '#/components/responses/ProblemNotFoundResponse'
         '502':
@@ -63,6 +65,17 @@ components:
         minimum: 1
       example: 1
   responses:
+    ProblemBadRequestResponse:
+      description: The given ID is too large for an integer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://httpwg.org/specs/rfc9110.html#status.400
+            title: Bad Request
+            status: 400
+            detail: The id of a post must be an integer
     ProblemNotFoundResponse:
       description: No post exists for the given ID.
       content:
@@ -70,11 +83,10 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
           example:
-            type: https://developer.mozilla.org/fr/docs/Web/HTTP/Reference/Status/404
-            title: The requested ID does not exist.
+            type: https://httpwg.org/specs/rfc9110.html#status.404
+            title: Not Found
             status: 404
-            detail: The requested ID "9999" does not exist.
-            instance: /api/v1/posts/9999
+            detail: Post "9999" could not be found
     ProblemBadGatewayResponse:
       description: The upstream JSONPlaceholder API could not be reached, or did not answer as expected.
       content:
