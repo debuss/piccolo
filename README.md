@@ -132,7 +132,9 @@ Piccolo supports:
 - **Attribute-based routing** in handlers (default)
 - Optional manual route registration in `config/routes.php`
 
-Attributes are collected via `AttributeRouteLoader` on `Application\Handler`.
+Attributes are collected via `AttributeRouteLoader` on `Application\Handler`. The handlers are PSR-15 request handlers, one
+class per action: the route attributes go on their `handle()` method, which can have several of them. On another method,
+they are rejected when the routes are loaded.
 
 Middlewares specific to some routes are declared on the handler too, with `#[Middleware]` (on the class for all its
 routes, or on the method): they are executed after the routing, only when the route is matched. For instance, the

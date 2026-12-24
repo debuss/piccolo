@@ -74,7 +74,7 @@ implementation is only chosen by the `HttpFactoryServiceProvider` of the framewo
 use Routing\Attribute\{AsController, Get, Post};
 
 #[AsController]            // for web routes — no path prefix
-#[AsController('/api/v1')] // for API routes — applies a prefix to all methods inside
+#[AsController('/api/v1')] // for API routes — applies a prefix to all the routes of the handler
 
 #[Get('/posts[/{id:\d+}]', name: 'api.v1.posts.get')]
 #[Post('/posts', name: 'api.v1.posts.create')]
@@ -82,7 +82,8 @@ use Routing\Attribute\{AsController, Get, Post};
 
 - Every handler with route attributes must have `#[AsController]` (or a custom attribute extending it), otherwise its routes are not loaded.
 - Use `#[AsController]` for HTML/generic handlers and `#[AsController('/prefix')]` for API handlers.
-- Route attributes (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Route`) must be on public methods of concrete classes.
+- Route attributes (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Route`) go on the `handle()` method of concrete classes, which can have
+  several of them: one class per action. A route attribute on another method is rejected when the routes are loaded.
 - If a short attribute name conflicts with an application class, alias the namespace: `use Routing\Attribute as Http;` then `#[Http\Options(...)]`.
 - Always provide a `name:` argument — it is used for URI generation.
 - The `AttributeRouteLoader` scans `Application\Handler` recursively; there is nothing else to register.
