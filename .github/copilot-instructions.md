@@ -272,7 +272,9 @@ concern, done by the handler that knows what the exception means — see [Error 
 
 - `Domain\Shared\Exception\NotFoundException` — thrown when a requested resource does not exist. Reusable across
   domains; exposes `static create(string $resource, int|string $id): self`.
-- `Infrastructure\Shared\Exception\ClientException` — thrown by Infrastructure HTTP clients when an upstream call
+- `Domain\Shared\Exception\UnavailableException` — thrown when a resource cannot be obtained for now. The handlers answer
+  it with a 502, with a detail that does not reveal the cause.
+- `Infrastructure\Shared\Exception\ClientException` — an `UnavailableException`, thrown by Infrastructure HTTP clients when an upstream call
   fails (network error, non-2xx response, unexpected body, ...). Exposes `static create(string $message, ?Throwable $previous = null): self`.
 
 **When to add a domain-specific exception:**  
@@ -415,7 +417,8 @@ and never call `SqlConnection::getPdo()`.
   `throw new UnprocessableEntityException('The post is invalid', ['errors' => ['title' => 'Required']]);`
 
   Only catch the exceptions the handler knows the meaning of, let everything else bubble up to the middleware.
-  Never catch `Infrastructure` exceptions in `Application` (e.g. `ClientException`): they become a generic 500.
+  Never catch `Infrastructure` exceptions in `Application` (e.g. `ClientException`): catch the Domain exception they
+  extend (`UnavailableException`, answered with a 502), the others become a generic 500.
 - **Logging**: `ErrorHandler` and `ProblemDetailsMiddleware` share `Piccolo\Http\ErrorLogListener`, which only logs
   the request method, the original URI and the response status, as a warning for a 4xx response and as an error for a
   5xx one. Never log request headers, cookies or body: they can
@@ -560,6 +563,8 @@ calls of the clients decorated by `TracingHttpClient`, the stored procedures and
 - Trace a meaningful piece of work of the application with `Piccolo\OpenTelemetry\Tracing` (injected):
   `$this->tracing->span('posts.import', fn (SpanInterface $span) => ..., ['posts.count' => count($posts)])`. Name the
   spans `domain.action`, never with variable values (ids go in the attributes).
+- Give every PSR-18 client a connection timeout and a total timeout (`HTTP_CLIENT_CONNECT_TIMEOUT`,
+  `HTTP_CLIENT_TIMEOUT`): curl has none by default.
 - Decorate every PSR-18 client with `TracingHttpClient` in `config/container.php`, so that its calls are traced and the
   services called continue the trace.
 - Never put secrets nor personal data in span attributes, metric attributes or log context (tokens, passwords, emails,

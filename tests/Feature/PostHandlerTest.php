@@ -3,6 +3,7 @@
 use Application\Handler\Api\PostHandler;
 use Domain\Post\{Post, PostClientInterface};
 use Domain\Shared\Exception\NotFoundException;
+use Infrastructure\Shared\Exception\ClientException;
 use Mezzio\ProblemDetails\ProblemDetailsMiddleware;
 use Piccolo\Http\Exception\NotFoundException as HttpNotFoundException;
 use Psr\Http\Message\{ResponseFactoryInterface, StreamFactoryInterface};
@@ -58,6 +59,32 @@ test('is answered as a 404 Problem Details response for an unknown post', functi
             'detail' => 'Post "2" could not be found',
         ]);
 });
+
+test('is answered as a 502 Problem Details response, without the cause, when the posts cannot be obtained', function (?string $id) {
+    $handler = new PostHandler(new class implements PostClientInterface {
+        public function getAll(): array
+        {
+            throw ClientException::create('Could not resolve host: internal.example');
+        }
+
+        public function getById(int $id): Post
+        {
+            throw ClientException::create('Could not resolve host: internal.example');
+        }
+    });
+
+    $response = client()->container()->get(ProblemDetailsMiddleware::class)->process(
+        client()->createRequest('GET', '/api/v1/posts', ['Accept' => 'application/json'])->withAttribute('id', $id),
+        $handler
+    );
+
+    expect($response->getStatusCode())->toBe(502)
+        ->and(json_decode((string)$response->getBody(), true))->toMatchArray([
+            'status' => 502,
+            'title' => 'Bad Gateway',
+            'detail' => 'The posts cannot be obtained for now',
+        ]);
+})->with(['the list' => [null], 'a post' => ['1']]);
 
 test('logs the post found', function () {
     $logs = new Monolog\Handler\TestHandler();

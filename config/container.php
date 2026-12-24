@@ -41,10 +41,25 @@ return static function (ContainerBuilder $builder, Config $config, Environment $
     // OpenTelemetry: traces, metrics and logs, exported to OTEL_EXPORTER_OTLP_ENDPOINT (disabled without it)
     $builder->addProvider(new OpenTelemetryServiceProvider());
 
-    // The PSR-18 client of the application, whose HTTP calls are traced.
+    // The PSR-18 client of the application, whose HTTP calls are traced. curl has no timeout by default: an API that does
+    // not answer would hold a worker (or a PHP-FPM process) until none is left to handle the requests. They are configured
+    // in seconds, 0 (no timeout) being rejected.
+    $milliseconds = static function (string $name, float $default) use ($config): int {
+        $seconds = filter_var($config->getOrDefault($name) ?? $default, FILTER_VALIDATE_FLOAT);
+
+        return is_float($seconds) && $seconds >= 0.001
+            ? (int)round($seconds * 1000)
+            : throw new InvalidArgumentException(sprintf('%s must be a positive number of seconds', $name));
+    };
     $builder->singleton(
         ClientInterface::class,
-        static fn (Telemetry $telemetry): ClientInterface => new TracingHttpClient(new Client(), $telemetry)
+        static fn (Telemetry $telemetry): ClientInterface => new TracingHttpClient(
+            new Client(options: [
+                CURLOPT_CONNECTTIMEOUT_MS => $milliseconds('HTTP_CLIENT_CONNECT_TIMEOUT', 3),
+                CURLOPT_TIMEOUT_MS => $milliseconds('HTTP_CLIENT_TIMEOUT', 10),
+            ]),
+            $telemetry
+        )
     );
 
     // Postino generates the implementations of the HTTP API interfaces (see Infrastructure\Post\PostApiInterface). In
