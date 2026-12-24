@@ -35,7 +35,7 @@
   },
   "require": {
     "php": "^8.4",
-    "debuss-a/piccolo-framework": "^0.7.1",
+    "debuss-a/piccolo-framework": "^0.7.2",
     "debuss-a/piccolo-opentelemetry": "^0.1.2",
     "debuss-a/postino": "^0.2",
     "php-http/curl-client": "^2.4",
