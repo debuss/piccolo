@@ -11,10 +11,11 @@
 #      -e CADDY_SERVER_EXTRA_DIRECTIVES=$'tracing {\n\tspan "caddy {http.request.method}"\n}' -e OTEL_SERVICE_NAME=piccolo \
 #      -e OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318 -e OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 #      -e "OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20$INGEST_KEY" piccolo
-FROM dunglas/frankenphp:1-php8.4
 
-# zip for Composer, OPcache for production
-RUN install-php-extensions zip opcache
+# --- The base of the image: add the PHP extensions of the application here
+FROM dunglas/frankenphp:1-php8.4 AS base
+
+RUN install-php-extensions opcache
 
 # The production settings of PHP, without its version in the headers. The code does not change in the image: OPcache does
 # not check the files (set opcache.validate_timestamps to 1 to mount the code from the host).
@@ -28,6 +29,11 @@ ENV APP_ENV=production
 
 WORKDIR /app
 
+# --- The build of the application, with Composer (and zip for it), which are not in the final image
+FROM base AS build
+
+RUN install-php-extensions zip
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY composer.json composer.lock* ./
@@ -35,8 +41,13 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 
 COPY . .
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
-    && bin/console cache:warmup \
-    && chown -R www-data:www-data storage/logs /data/caddy /config/caddy
+    && bin/console cache:warmup
+
+# --- The final image
+FROM base
+
+COPY --from=build /app /app
+RUN chown -R www-data:www-data storage/logs /data/caddy /config/caddy
 
 # Not root: the application can only write its logs (storage/logs) and Caddy its data (certificates, ...). FrankenPHP has
 # the capability to listen on the ports 80 and 443.
