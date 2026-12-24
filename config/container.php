@@ -63,7 +63,8 @@ return static function (ContainerBuilder $builder, Config $config, Environment $
     );
 
     // Postino generates the implementations of the HTTP API interfaces (see Infrastructure\Post\PostApiInterface). In
-    // production, the generated classes are written in the cache, so that OPcache keeps them.
+    // production, the generated classes are written in the cache, so that OPcache keeps them: cache:warmup generates them
+    // in this same directory.
     $builder->singleton(
         ClientFactory::class,
         static fn (ClientInterface $client, RequestFactoryInterface $requests, StreamFactoryInterface $streams): ClientFactory
