@@ -2,13 +2,15 @@
 
 namespace Infrastructure\Shared\Exception;
 
-use RuntimeException;
+use Domain\Shared\Exception\UnavailableException;
 use Throwable;
 
 /**
  * Thrown by Infrastructure HTTP clients when an upstream call fails (network error, non-2xx response, ...).
+ *
+ * It is an UnavailableException for the Domain, which the handlers answer with a 502.
  */
-class ClientException extends RuntimeException
+class ClientException extends UnavailableException
 {
 
     public static function create(string $message, ?Throwable $previous = null): self

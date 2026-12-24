@@ -222,6 +222,8 @@ Available variables (see `.env.example`):
 - `LOG_LEVEL` — minimum level to log: `debug` by default, `info` in production
 - `TIMEZONE` — applied to the whole application (default `UTC`)
 - `MAX_REQUESTS` — in FrankenPHP worker mode, number of requests after which a worker is restarted (unlimited by default)
+- `HTTP_CLIENT_CONNECT_TIMEOUT`, `HTTP_CLIENT_TIMEOUT` — timeouts of the calls to the HTTP APIs, in seconds: to connect (3 by
+  default), and for the whole call (10 by default)
 - `CORS_ALLOWED_ORIGINS`, `CORS_ALLOWED_HEADERS`, `CORS_EXPOSED_HEADERS`, `CORS_ALLOW_CREDENTIALS`, `CORS_MAX_AGE` —
   see [CORS](#cors)
 
@@ -265,7 +267,8 @@ route on its own. Behind a reverse proxy, configure the trusted proxies (registe
 - **API errors**: `ProblemDetailsMiddleware` (scoped to `/api`) returns RFC 7807 responses. Unknown exceptions become a
   generic 500, with details only outside production. Handlers translate the Domain exceptions they know about into
   the HTTP exceptions of the framework (`Piccolo\Http\Exception\NotFoundException`, `UnprocessableEntityException`,
-  ...), answered with their status and detail, e.g. `PostHandler` throws a `NotFoundException` for an unknown post.
+  ...), answered with their status and detail, e.g. `PostHandler` throws a `NotFoundException` for an
+  unknown post, and a 502 `HttpException` when the posts API fails (`Domain\Shared\Exception\UnavailableException`).
 - **Logs**: JSON lines written by Monolog to `LOG_STREAM`. Errors are logged (as warnings for a 4xx response) with the
   request method, URI and response status only: headers, cookies and body are never logged, as they can contain credentials.
 - **Request identifier**: `RequestIdMiddleware` keeps the `X-Request-Id` header set by a reverse proxy or a load
@@ -375,8 +378,11 @@ $builder->singleton(
 - **The API interface is in the Infrastructure** and speaks the language of the API (decoded JSON, or DTOs with the
   Valinor decoder of Postino). An adapter, `Infrastructure\Post\PostClient`, implements the Domain interface: it maps
   the JSON to Domain models and the errors to exceptions (a 404 to `NotFoundException`, the others to
-  `Infrastructure\Shared\Exception\ClientException`). The architecture tests forbid Postino in the Application and the
-  Domain.
+  `Infrastructure\Shared\Exception\ClientException`, an `UnavailableException` of the Domain). The architecture
+  tests forbid Postino in the Application and the Domain.
+- **Timeouts**: they are the ones of the PSR-18 client, shared by the APIs: `HTTP_CLIENT_CONNECT_TIMEOUT` and
+  `HTTP_CLIENT_TIMEOUT`. Without them, an API that does not answer would hold the workers. For an API needing others, create
+  it with another `ClientFactory`, given its own PSR-18 client.
 - **In production**, the generated classes are written to `storage/cache/postino/` so that OPcache keeps them
   (`cache:clear` removes them); elsewhere they are evaluated in memory.
 - **In tests**, give the `ClientFactory` a fake PSR-18 client (see `tests/Unit/Infrastructure/PostClientTest.php`), or

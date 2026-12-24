@@ -76,16 +76,16 @@ components:
             detail: The requested ID "9999" does not exist.
             instance: /api/v1/posts/9999
     ProblemBadGatewayResponse:
-      description: The upstream JSONPlaceholder API could not be reached.
+      description: The upstream JSONPlaceholder API could not be reached, or did not answer as expected.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
           example:
-            type: https://developer.mozilla.org/fr/docs/Web/HTTP/Reference/Status/502
-            title: An error occurred while processing the request.
+            type: https://httpwg.org/specs/rfc9110.html#status.502
+            title: Bad Gateway
             status: 502
-            detail: Failed to connect to jsonplaceholder.typicode.com.
+            detail: The posts cannot be obtained for now
   schemas:
     Post:
       type: object

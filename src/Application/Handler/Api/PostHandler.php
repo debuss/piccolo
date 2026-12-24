@@ -4,8 +4,8 @@ namespace Application\Handler\Api;
 
 use Piccolo\Http\Handler;
 use Domain\Post\PostClientInterface;
-use Domain\Shared\Exception\NotFoundException;
-use Piccolo\Http\Exception\{BadRequestException, NotFoundException as HttpNotFoundException};
+use Domain\Shared\Exception\{NotFoundException, UnavailableException};
+use Piccolo\Http\Exception\{BadRequestException, HttpException, NotFoundException as HttpNotFoundException};
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Log\{LoggerAwareInterface, LoggerAwareTrait};
 use Routing\Attribute\{AsController, Get};
@@ -23,7 +23,16 @@ class PostHandler extends Handler implements LoggerAwareInterface
     #[Get('/posts[/{id:\d+}]', name: 'api.v1.posts.get')]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = $request->getAttribute('id');
+        try {
+            return $this->posts($request->getAttribute('id'));
+        } catch (UnavailableException $e) {
+            // The detail is sent to the client: the cause, only logged, can reveal internals (URL, host, ...)
+            throw new HttpException(502, 'The posts cannot be obtained for now', previous: $e);
+        }
+    }
+
+    private function posts(mixed $id): ResponseInterface
+    {
         if ($id === null) {
             $posts = $this->client->getAll();
             $this->logger?->info('Listed {count} posts', ['count' => count($posts)]);
